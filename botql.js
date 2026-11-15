@@ -262,12 +262,12 @@ continue;
 if (node.index !== null && node.index !== undefined) {
 const index = this.evalExpr(node.index, this.createContext());
 const entries = this._loadIndexedFile(node.path, basePath);
-const value = entries.get(Number(index));
-if (value === undefined) {
+const entry = entries.get(Number(index));
+if (entry === undefined) {
 throw new Error(`runtime error: IMPORT failed, entry ${index} not found in "${node.path}"`);
 }
 const key = node.alias || node.path.replace(/\.[^.]+$/, '');
-this.envValues.set(key, value);
+this.envValues.set(key, entry.value);
 continue;
 }
 
@@ -373,7 +373,7 @@ return true;
 // ficheiro indexado que o REPLY já tem (ver resolveReplyFromFile).
 resolveDefaultMessageText(config, ctx) {
 if (config.file) {
-return this.resolveReplyFromFile(config.file, config.index, ctx);
+return this.resolveReplyFromFile(config.file, config.index, ctx).value;
 }
 return String(this.evalExpr(config.value, ctx));
 }
@@ -598,13 +598,36 @@ const html = `<style>
 return { texto, html };
 }
 
+// Envolve o XLang interpolado no wrapper que o xlang-interpreter.js
+// espera de verdade: <script type="text/xlang"> escolhe o bloco (o
+// runtime so recolhe script[type="text/xlang"] no DOM), e <program>
+// por dentro e' obrigatorio -- o metodo run() do interpretador lanca
+// erro ("Missing <program> tag") se nao encontrar essa tag ao analisar
+// o texto do script.
+_envolverXlangScript(xlangSource) {
+return `<script type="text/xlang"><program>${xlangSource}</program></script>`;
+}
+
+// Interpola variaveis do BotQL num bloco XLang antes de entregar.
+// Chaves duplas {{nome}} sao do BotQL e sao substituidas aqui; chaves
+// simples {expr} ficam intactas, o XLang trata delas no browser. So
+// as tres variaveis de contexto mais uteis dentro de um REPLY (client,
+// message, lastMsg) — nao o vars inteiro, para nao expor estado
+// interno do bot sem necessidade.
+_interpolarXlang(source, ctx) {
+return source.replace(/\{\{\s*(client|message|lastMsg)\s*\}\}/g, (_, name) => {
+const value = ctx.vars[name];
+return value === undefined || value === null ? '' : String(value);
+});
+}
+
 resolveReplyFromFile(file, indexNode, ctx) {const index = this.evalExpr(indexNode, ctx);
 const entries = this._loadIndexedFile(file, this._rootBasePath);
-const text = entries.get(Number(index));
-if (text === undefined) {
+const entry = entries.get(Number(index));
+if (entry === undefined) {
 throw new Error(`runtime error: REPLY failed, entry ${index} not found in "${file}"`);
 }
-return text;
+return entry;
 }
 
 // Lê um ficheiro de entradas numeradas. Duas formas, na mesma
@@ -669,10 +692,20 @@ continue;
 const index = Number(numMatch[0]);
 let k = j + numMatch[0].length + 1; // posicao logo depois do "-"
 
-if (raw[k] === '{') {
-// Forma de bloco: conta chaves ate encontrar a correspondente.
+// Marcador de bloco XLang: "{xlang}" em vez de "{". So difere no
+// que vem logo a seguir a "{" — a leitura do bloco (contagem de
+// chaves ate a correspondente) e identica, so muda a flag guardada
+// com o valor.
+const isXlangBlock = raw.startsWith('{xlang}', k);
+const isPlainBlock = raw[k] === '{' && !isXlangBlock;
+
+if (isXlangBlock || isPlainBlock) {
+const openLen = isXlangBlock ? '{xlang}'.length : 1;
+// Conta chaves ate encontrar a correspondente. No caso xlang, a
+// contagem comeca depois do marcador "{xlang}" — esse "{" do
+// marcador nao entra no aninhamento, so as chaves do conteudo.
 let depth = 1;
-const contentStart = k + 1;
+const contentStart = k + openLen;
 let p = contentStart;
 while (p < len && depth > 0) {
 if (raw[p] === '{') depth++;
@@ -683,7 +716,7 @@ if (depth !== 0) {
 throw new Error(`runtime error: unclosed "{" for entry ${index} in "${path}"`);
 }
 const value = raw.slice(contentStart, p - 1).trim();
-entries.set(index, value);
+entries.set(index, { value, isXlang: isXlangBlock });
 i = p; // continua logo depois do "}" de fecho
 continue;
 }
@@ -692,7 +725,7 @@ continue;
 const nl = raw.indexOf('\n', k);
 const lineEnd = nl === -1 ? len : nl;
 const value = raw.slice(k, lineEnd).trim();
-entries.set(index, value);
+entries.set(index, { value, isXlang: false });
 i = nl === -1 ? len : nl + 1;
 }
 
@@ -704,12 +737,23 @@ return entries;
 async execStatement(stmt, ctx) {
 switch (stmt.type) {
 case 'Reply': {
-const text = stmt.file
-? this.resolveReplyFromFile(stmt.file, stmt.index, ctx)
-: String(await this.evalReplyValue(stmt.value, ctx));
+let text;
+let html;
+if (stmt.file) {
+const entry = this.resolveReplyFromFile(stmt.file, stmt.index, ctx);
+if (entry.isXlang) {
+const xlangSource = this._interpolarXlang(entry.value, ctx);
+html = this._envolverXlangScript(xlangSource);
+text = '';
+} else {
+text = entry.value;
+}
+} else {
+text = String(await this.evalReplyValue(stmt.value, ctx));
+}
 ctx.vars.lastMsg = text;
 if (this.onReply) {
-await this.onReply({ target: stmt.target, text, client: ctx.vars.client });
+await this.onReply({ target: stmt.target, text, html, client: ctx.vars.client });
 }
 break;
 }
