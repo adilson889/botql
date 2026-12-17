@@ -21,7 +21,7 @@
   "id": "igreja",
   "nome": "Secretaria da Igreja",
   "descricao": "Atendimento institucional para igrejas: cultos, batismos, casamentos, visitas e contactos.",
-  "arquivo": "igreja.sql"
+  "arquivo": "igrejas.sql"
 },
 {
   "id": "ModeloLojas",
