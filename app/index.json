@@ -21,12 +21,12 @@
   "id": "igreja",
   "nome": "Secretaria da Igreja",
   "descricao": "Atendimento institucional para igrejas: cultos, batismos, casamentos, visitas e contactos.",
-  "arquivo": "igrejas.sql"
+  "arquivo": "igreja.sql"
 },
 {
   "id": "ModeloLojas",
   "nome": "Modelo para lojas",
   "descricao": "Modelo de Assistente para Lojas",
-  "arquivo": "Loja.sql"
+  "arquivo": "Lojas.sql"
 }
 ]
