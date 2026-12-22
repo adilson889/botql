@@ -1,29 +1,5 @@
 [
 {
-  "id": "conversa",
-  "nome": "Assistente de Conversa",
-  "descricao": "Bot de conversa livre com mais de 20 fluxos: saudações, despedidas, desabafos, motivação, humor e curiosidades.",
-  "arquivo": "conversa.sql"
-},
-  {
-    "id": "atendimento",
-    "nome": "Atendimento Básico",
-    "descricao": "Bot de saudação com resposta padrão para mensagens não reconhecidas.",
-    "arquivo": "atendimento.sql"
-  },
-{
-  "id": "escola",
-  "nome": "Secretaria Escolar",
-  "descricao": "Atendimento institucional para escolas: matrículas, horários, documentos e contactos.",
-  "arquivo": "escola.sql"
-},
-{
-  "id": "igreja",
-  "nome": "Secretaria da Igreja",
-  "descricao": "Atendimento institucional para igrejas: cultos, batismos, casamentos, visitas e contactos.",
-  "arquivo": "igreja.sql"
-},
-{
   "id": "ModeloLojas",
   "nome": "Modelo para lojas",
   "descricao": "Modelo de Assistente para Lojas",
